@@ -1,0 +1,14 @@
+{
+  "name": "revhunter",
+  "version": "1.0.0",
+  "description": "RevHunter — Browser-based Reverse Engineering, Binary Triage & CTF Workbench by Ishant",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

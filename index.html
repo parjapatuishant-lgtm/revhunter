@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RevHunter — Reverse Engineering &amp; Binary Triage Workbench</title>
+    <meta
+      name="description"
+      content="RevHunter by Ishant — 100% client-side Reverse Engineering & CTF workbench: ELF/PE header parser, Hex/ASCII viewer, Strings/IOC extractor, Entropy chart, and XOR brute-forcer."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f17'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='monospace' font-weight='bold' font-size='22' fill='%2322d3ee'%3E0x%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <span class="brand-badge">0xREV</span>
+          <h1>RevHunter</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="theme-btn" id="theme-toggle" title="Switch Light/Dark Theme">
+            <span id="theme-icon">☀️</span>
+            <span id="theme-label">White</span>
+          </button>
+          <a
+            href="https://parjapatuishant-lgtm.github.io/ishant-portfolio/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-link-btn"
+          >
+            Portfolio
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-wrap">
+      <!-- Dropzone & Sample Bar -->
+      <section class="drop-card" id="drop-zone">
+        <input type="file" id="file-input" class="hidden-input" />
+        <div class="drop-info">
+          <h2>Drop any Binary, ELF, PE/EXE, APK, Firmware, or Raw File</h2>
+          <p>
+            100% local analysis in your browser &mdash; zero files leave your device.
+          </p>
+        </div>
+        <div class="drop-actions">
+          <button type="button" class="primary-btn" id="choose-file-btn">Open File</button>
+          <button type="button" class="secondary-btn" id="load-sample-elf">Load Sample ELF64</button>
+        </div>
+      </section>
+
+      <!-- Active File Summary Strip -->
+      <div class="file-strip hidden" id="file-strip">
+        <div><strong id="file-name">sample.elf</strong></div>
+        <div class="file-meta">
+          <span id="file-size">0 bytes</span>
+          <span id="file-format">ELF64</span>
+          <span id="file-entropy">Entropy: 0.00</span>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="overview" id="tab-overview">Overview &amp; Headers</button>
+        <button class="tab-btn" data-tab="hex" id="tab-hex">Hex &amp; ASCII Dump</button>
+        <button class="tab-btn" data-tab="strings" id="tab-strings">Strings &amp; IOCs</button>
+        <button class="tab-btn" data-tab="xor" id="tab-xor">XOR &amp; Byte Lab</button>
+      </div>
+
+      <!-- Panel 1: Overview & Headers -->
+      <section class="panel active" id="panel-overview">
+        <div class="overview-grid">
+          <div class="card-box">
+            <div class="box-title">File Format &amp; Parsed Headers</div>
+            <div id="header-info" class="kv-list">
+              <p class="muted">Open a file or click <strong>Load Sample ELF64</strong> above to inspect headers.</p>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="box-title">Cryptographic Hashes (WebCrypto)</div>
+            <div id="hash-info" class="kv-list">
+              <p class="muted">SHA-256, SHA-1, and SHA-512 will appear here.</p>
+            </div>
+          </div>
+
+          <div class="card-box full-span">
+            <div class="box-title">Shannon Entropy &amp; 256-Byte Frequency Distribution</div>
+            <div id="entropy-summary" class="entropy-summary"></div>
+            <canvas id="entropy-canvas" width="900" height="160" class="entropy-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Hex & ASCII Dump -->
+      <section class="panel" id="panel-hex">
+        <div class="toolbar">
+          <input type="text" id="hex-search" placeholder="Search hex (e.g. 7f 45) or ASCII (e.g. flag)" />
+          <div class="pager">
+            <button type="button" class="secondary-btn" id="hex-prev">&larr; Prev</button>
+            <span id="hex-page-info" class="mono-muted">Offset 0x000000</span>
+            <button type="button" class="secondary-btn" id="hex-next">Next &rarr;</button>
+          </div>
+        </div>
+        <pre id="hex-dump" class="hex-dump">Open a binary or load the sample ELF64 to view the hex dump.</pre>
+      </section>
+
+      <!-- Panel 3: Strings & IOCs -->
+      <section class="panel" id="panel-strings">
+        <div class="toolbar">
+          <div class="filter-group">
+            <label for="str-min-len">Min Len:</label>
+            <select id="str-min-len">
+              <option value="4" selected>4</option>
+              <option value="6">6</option>
+              <option value="8">8</option>
+            </select>
+            <select id="str-tag-filter">
+              <option value="ALL">All Strings</option>
+              <option value="URL">URLs</option>
+              <option value="IP">IPs</option>
+              <option value="PATH">Paths</option>
+              <option value="SECRET">Flags / Secrets</option>
+            </select>
+          </div>
+          <input type="text" id="str-search" placeholder="Filter strings..." />
+          <button type="button" class="secondary-btn" id="copy-strings-btn">Copy All</button>
+        </div>
+        <div id="strings-list" class="strings-list">
+          <p class="muted">Open a binary or load the sample ELF64 to extract ASCII strings.</p>
+        </div>
+      </section>
+
+      <!-- Panel 4: XOR & Byte Lab -->
+      <section class="panel" id="panel-xor">
+        <div class="split-grid">
+          <div class="card-box">
+            <div class="box-title">Single-Byte XOR Brute-Forcer (0x00 &ndash; 0xFF)</div>
+            <p class="muted small-desc">
+              Paste hex bytes (or click Load Sample XOR Flag) to brute-force single-byte XOR keys ranked by ASCII readability.
+            </p>
+            <textarea id="xor-hex-input" rows="4" placeholder="Paste hex bytes (e.g. 24 2e 23 25 39...)"></textarea>
+            <div class="btn-row">
+              <button type="button" class="primary-btn" id="xor-run-btn">Brute-Force XOR</button>
+              <button type="button" class="secondary-btn" id="xor-sample-btn">Load Sample XOR Flag</button>
+            </div>
+            <div id="xor-results" class="xor-results"></div>
+          </div>
+
+          <div class="card-box">
+            <div class="box-title">Multi-Format Byte &amp; Endian Converter</div>
+            <p class="muted small-desc">
+              Type or paste text, hex, Base64, or a 32/64-bit hex value to convert instantly.
+            </p>
+            <textarea id="conv-input" rows="3" placeholder="Enter text or hex (e.g. 48656c6c6f or Hello)"></textarea>
+            <div class="btn-row">
+              <button type="button" class="primary-btn" id="conv-text-btn">From Text</button>
+              <button type="button" class="secondary-btn" id="conv-hex-btn">From Hex</button>
+              <button type="button" class="secondary-btn" id="conv-b64-btn">From Base64</button>
+            </div>
+            <div id="conv-results" class="kv-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>RevHunter &bull; Built by <strong>Ishant</strong></span>
+        <div class="footer-links">
+          <a href="https://parjapatuishant-lgtm.github.io/ishant-portfolio/" target="_blank" rel="noopener noreferrer">Portfolio</a>
+          <a href="https://github.com/parjapatuishant-lgtm/revhunter" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
